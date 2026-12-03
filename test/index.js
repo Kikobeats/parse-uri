@@ -2,7 +2,7 @@
 
 const parseURI = require('..')
 
-const test = require('ava')
+const test = require('ava').default
 
 test('valid', t => {
   ;[
