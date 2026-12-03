@@ -2,7 +2,7 @@
   "name": "parse-uri",
   "description": "Lightweight URI parser that splits a string into protocol, host, path, query, and fragment parts.",
   "homepage": "https://github.com/Kikobeats/parse-uri",
-  "version": "2.0.6",
+  "version": "2.0.7",
   "main": "src/index.js",
   "author": {
     "email": "josefrancisco.verdu@gmail.com",
