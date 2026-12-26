@@ -6,7 +6,7 @@ const FILE_DRIVE_LETTER_AUTHORITY = /^(file:\/\/)(?=[a-z][:|](?:[/?#]|$))/i
 const TAB_NEWLINE_OR_BACKSLASH = /[\t\n\r\\]/
 const TABS_AND_NEWLINES = /[\t\n\r]/g
 const LAST_CONTROL_OR_SPACE = 0x20
-const HOST_AND_PORT = /^(\[[^\]]*\]|[^:]*)(?::(\d*))?/
+const HOST_AND_PORT = /^(\[[^\]]*\]|[^:]*)(?::(\d*))?$/
 const LEADING_ZEROS = /^0+(?=\d)/
 
 const trimControlAndSpace = str => {
@@ -52,8 +52,9 @@ const parseUserInfo = userInfo => {
 }
 
 const parseHostAndPort = hostAndPort => {
-  if (!hostAndPort.includes(':')) return { hostname: hostAndPort, rawPort: '' }
-  const [, hostname, port = ''] = HOST_AND_PORT.exec(hostAndPort)
+  const matches = hostAndPort.includes(':') && HOST_AND_PORT.exec(hostAndPort)
+  if (!matches) return { hostname: hostAndPort, rawPort: '' }
+  const [, hostname, port = ''] = matches
   return { hostname, rawPort: port.replace(LEADING_ZEROS, '') }
 }
 

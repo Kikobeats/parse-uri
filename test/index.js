@@ -339,6 +339,23 @@ test('IPv6 hosts keep their brackets', t => {
   t.is(result.origin, 'http://[::1]:8080')
 })
 
+test('text that is not a port stays in the hostname', t => {
+  ;[
+    '[::1]evil.com',
+    '[::1]:80evil.com',
+    'good.com:80evil.com',
+    'good.com:x.evil.com',
+    '[::1',
+    'a:b:c'
+  ].forEach(hostAndPort => {
+    const url = `http://${hostAndPort}/`
+    const result = parseURI(url)
+    t.is(result.hostname, hostAndPort)
+    t.is(result.port, '')
+    t.false(URL.canParse(url))
+  })
+})
+
 test('scheme is compared case-insensitively for port and origin', t => {
   const http = parseURI('HTTP://example.com:80/x')
   t.is(http.protocol, 'HTTP:')
