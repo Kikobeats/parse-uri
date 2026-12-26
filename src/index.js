@@ -35,12 +35,9 @@ const replaceIfMatches = (str, pattern, replacement) =>
   pattern.test(str) ? str.replace(pattern, replacement) : str
 
 const normalize = input => {
-  const str = unifySeparators(trimControlAndSpace(String(input)))
-  return replaceIfMatches(
-    replaceIfMatches(str, EXTRA_AUTHORITY_SLASHES, '$1'),
-    FILE_DRIVE_LETTER_AUTHORITY,
-    '$1/'
-  )
+  const unified = unifySeparators(trimControlAndSpace(String(input)))
+  const collapsed = replaceIfMatches(unified, EXTRA_AUTHORITY_SLASHES, '$1')
+  return replaceIfMatches(collapsed, FILE_DRIVE_LETTER_AUTHORITY, '$1/')
 }
 
 const parseUserInfo = userInfo => {
