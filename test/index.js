@@ -283,3 +283,207 @@ test('spec compliance - searchParams is URLSearchParams instance', t => {
   t.is(result.searchParams.toString(), 'foo=bar&baz=qux&foo=another')
   t.is(result.search, '?foo=bar&baz=qux&foo=another')
 })
+
+test('backslash ends the authority on special schemes', t => {
+  ;['http', 'https', 'ws', 'wss', 'ftp', 'file', 'HTTPS'].forEach(scheme => {
+    const url = `${scheme}://evil.com\\@example.com/`
+    const result = parseURI(url)
+    t.is(result.hostname, 'evil.com')
+    t.is(result.hostname, new URL(url).hostname)
+    t.is(result.authority, 'evil.com')
+    t.is(result.userInfo, '')
+    t.is(result.pathname, '/@example.com/')
+    t.is(result.href, url)
+  })
+})
+
+test('backslashes work as slashes before the authority', t => {
+  ;['http:\\\\evil.com/', 'http:/\\evil.com/', 'http:\\/evil.com/'].forEach(
+    url => {
+      t.is(parseURI(url).hostname, 'evil.com')
+      t.is(parseURI(url).hostname, new URL(url).hostname)
+    }
+  )
+})
+
+test('backslash is kept in query, hash and non-special schemes', t => {
+  const result = parseURI('https://example.com/a\\b?c=\\d#\\e')
+  t.is(result.pathname, '/a/b')
+  t.is(result.search, '?c=\\d')
+  t.is(result.hash, '#\\e')
+  t.is(parseURI('myapp://action/a\\b').pathname, '/a\\b')
+  t.is(parseURI('https://example.com/#\\e').hash, '#\\e')
+})
+
+test('password can contain colons', t => {
+  const result = parseURI('https://example.com:pass:extra@evil.com:8080/')
+  t.is(result.hostname, 'evil.com')
+  t.is(result.port, '8080')
+  t.is(result.userInfo, 'example.com:pass:extra')
+  t.is(result.username, 'example.com')
+  t.is(result.password, 'pass:extra')
+})
+
+test('user info ends at the last @', t => {
+  const result = parseURI('https://example.com@user:p@ss@evil.com/')
+  t.is(result.hostname, 'evil.com')
+  t.is(result.username, 'example.com@user')
+  t.is(result.password, 'p@ss')
+})
+
+test('IPv6 hosts keep their brackets', t => {
+  const result = parseURI('http://user:pass@[::1]:8080/path')
+  t.is(result.hostname, '[::1]')
+  t.is(result.port, '8080')
+  t.is(result.host, '[::1]:8080')
+  t.is(result.origin, 'http://[::1]:8080')
+})
+
+test('text that is not a port stays in the hostname', t => {
+  ;[
+    '[::1]evil.com',
+    '[::1]:80evil.com',
+    'good.com:80evil.com',
+    'good.com:x.evil.com',
+    '[::1',
+    'a:b:c'
+  ].forEach(hostAndPort => {
+    const url = `http://${hostAndPort}/`
+    const result = parseURI(url)
+    t.is(result.hostname, hostAndPort)
+    t.is(result.port, '')
+    t.false(URL.canParse(url))
+  })
+})
+
+test('scheme is compared case-insensitively for port and origin', t => {
+  const http = parseURI('HTTP://example.com:80/x')
+  t.is(http.protocol, 'HTTP:')
+  t.is(http.port, '')
+  t.is(http.origin, 'http://example.com')
+  t.is(parseURI('Https://example.com:443').origin, 'https://example.com')
+})
+
+test('the default port of the other scheme is kept', t => {
+  t.is(parseURI('https://example.com:80').port, '80')
+  t.is(parseURI('http://example.com:443').port, '443')
+})
+
+test('port leading zeros are removed', t => {
+  t.is(parseURI('https://example.com:0443/').origin, 'https://example.com')
+  t.is(parseURI('https://example.com:08080/').port, '8080')
+  t.is(parseURI('https://example.com:000/').port, '0')
+  t.is(parseURI('https://example.com:99999/').port, '99999')
+})
+
+test('tabs, newlines and surrounding control characters are ignored', t => {
+  ;[
+    'https://exa\tmple.com/',
+    'https://exa\r\nmple.com/',
+    'https://exa\rmple.com/',
+    'ht\ntps://example.com/',
+    'https:/\t/example.com/',
+    ' \0https://example.com/\x1f '
+  ].forEach(url => {
+    const result = parseURI(url)
+    t.is(result.protocol, 'https:')
+    t.is(result.hostname, 'example.com')
+    t.is(result.pathname, '/')
+    t.is(result.href, url)
+  })
+})
+
+test('hostname and port agree with WHATWG URL', t => {
+  const tokens = ['a', 'b', '@', ':', ':81', '\\', '/', '?', '#', '\t', '[::1]']
+  const mismatches = []
+  let compared = 0
+
+  const visit = (input, depth) => {
+    const url = `http://${input}`
+    if (URL.canParse(url)) {
+      const actual = parseURI(url)
+      const expected = new URL(url)
+      if (actual.authority) {
+        compared++
+        if (
+          actual.hostname !== expected.hostname ||
+          actual.port !== expected.port
+        ) {
+          mismatches.push(url)
+        }
+      }
+    }
+    if (depth > 0) tokens.forEach(token => visit(input + token, depth - 1))
+  }
+
+  visit('', 4)
+  t.true(compared > 1000)
+  t.deepEqual(mismatches, [])
+})
+
+test('avoid DoS attacks on whitespace, @ and brackets', t => {
+  ;[' ', '\t', '@', ':', '[', '\\', '/', '0'].forEach(char => {
+    const run = char.repeat(200000)
+    const now = Date.now()
+    parseURI(`http://a${run}b`)
+    parseURI(`http://a:${run}b`)
+    t.true(Date.now() - now < 100)
+  })
+})
+
+test('backslashes work as slashes without a scheme', t => {
+  ;[
+    '\\\\evil.com/',
+    '/\\evil.com/',
+    '\\/evil.com/',
+    '//evil.com\\@example.com/',
+    '/\t\\evil.com/'
+  ].forEach(url => {
+    const result = parseURI(url)
+    t.is(result.hostname, 'evil.com')
+    t.is(result.hostname, new URL(url, 'https://base.test').hostname)
+    t.is(result.href, url)
+  })
+  t.is(parseURI('a\\b').pathname, 'a\\b')
+  t.is(parseURI('\\a').pathname, '\\a')
+})
+
+test('extra slashes before the host are skipped without a scheme', t => {
+  ;['///evil.com/x', '////evil.com/x', '\\\\\\evil.com/x'].forEach(url => {
+    const result = parseURI(url)
+    t.is(result.hostname, 'evil.com')
+    t.is(result.hostname, new URL(url, 'https://base.test').hostname)
+    t.is(result.pathname, '/x')
+  })
+  t.is(parseURI('a///b').pathname, 'a///b')
+})
+
+test('extra slashes after a scheme leave the authority empty', t => {
+  ;['http', 'https', 'ws', 'wss', 'ftp', 'file', 'myapp'].forEach(scheme => {
+    const result = parseURI(`${scheme}:////foo.html`)
+    t.is(result.authority, '')
+    t.is(result.pathname, '//foo.html')
+  })
+})
+
+test('a file drive letter is part of the path', t => {
+  ;[
+    'file://C:',
+    'file://c:/x',
+    'FILE://C|/x',
+    'file://C:?q',
+    'file://C:#h',
+    'file:\\\\C:\\x'
+  ].forEach(url => {
+    const result = parseURI(url)
+    t.is(result.hostname, '')
+    t.is(result.hostname, new URL(url).hostname)
+    t.regex(result.pathname, /^\/c[:|]/i)
+  })
+  t.is(parseURI('file://cc:/x').hostname, 'cc')
+  t.is(parseURI('file://c:80/x').hostname, 'c')
+  t.is(parseURI('file://c/x').hostname, 'c')
+  t.is(parseURI('http://c:/x').hostname, 'c')
+  t.is(parseURI('file://server/c:/x').hostname, 'server')
+  t.is(parseURI('http://a/?u=file://c:').search, '?u=file://c:')
+})
