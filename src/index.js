@@ -1,5 +1,52 @@
 'use strict'
 
+const SPECIAL_SCHEME = /^(?:https?|wss?|ftp|file):/i
+const TAB_NEWLINE_OR_BACKSLASH = /[\t\n\r\\]/
+const TABS_AND_NEWLINES = /[\t\n\r]/g
+const LAST_CONTROL_OR_SPACE = 0x20
+const HOST_AND_PORT = /^(\[[^\]]*\]|[^:]*)(?::(\d*))?/
+const LEADING_ZEROS = /^0+(?=\d)/
+
+const trimControlAndSpace = str => {
+  let start = 0
+  let end = str.length
+  while (start < end && str.charCodeAt(start) <= LAST_CONTROL_OR_SPACE) start++
+  while (end > start && str.charCodeAt(end - 1) <= LAST_CONTROL_OR_SPACE) end--
+  return str.slice(start, end)
+}
+
+const backslashesToSlashes = str => {
+  const queryOrHash = str.search(/[?#]/)
+  const end = queryOrHash === -1 ? str.length : queryOrHash
+  return str.slice(0, end).replace(/\\/g, '/') + str.slice(end)
+}
+
+const normalize = input => {
+  const trimmed = trimControlAndSpace(String(input))
+  if (!TAB_NEWLINE_OR_BACKSLASH.test(trimmed)) return trimmed
+  const str = trimmed.replace(TABS_AND_NEWLINES, '')
+  return SPECIAL_SCHEME.test(str) ? backslashesToSlashes(str) : str
+}
+
+const parseUserInfo = userInfo => {
+  const colon = userInfo.indexOf(':')
+  return colon === -1
+    ? { userInfo, username: userInfo, password: '' }
+    : {
+        userInfo,
+        username: userInfo.slice(0, colon),
+        password: userInfo.slice(colon + 1)
+      }
+}
+
+const parseHostAndPort = hostAndPort => {
+  if (!hostAndPort.includes(':')) return { hostname: hostAndPort, rawPort: '' }
+  const [, hostname, port = ''] = HOST_AND_PORT.exec(hostAndPort)
+  return { hostname, rawPort: port.replace(LEADING_ZEROS, '') }
+}
+
+const NO_USER_INFO = parseUserInfo('')
+
 module.exports = (str, opts = {}) => {
   if (!str) return undefined
 
@@ -8,7 +55,7 @@ module.exports = (str, opts = {}) => {
     ? /^(?:([^:/?#]+):)?(?:\/\/([^/?#]*)|([^?#]*?))?([^?#]*)(?:\?([^#]*))?(?:#(.*))?/
     : /^(?:([^:/?#.]+):)?(?:\/\/([^/?#]*)|([^?#]*?))?([^?#]*)(?:\?([^#]*))?(?:#(.*))?/
 
-  const matches = pattern.exec(str)
+  const matches = pattern.exec(normalize(str))
   if (!matches) return undefined
 
   const [
@@ -30,28 +77,20 @@ module.exports = (str, opts = {}) => {
         : '/'
     : actualPath
 
-  // Parse authority components
-  const authMatch = authority
-    ? /^(?:(([^:@]*)(?::([^:@]*))?)?@)?([^:/?#]*)(?::(\d*))?/.exec(authority)
-    : null
-  const [
-    ,
-    userInfo = '',
-    username = '',
-    password = '',
-    hostname = '',
-    rawPort = ''
-  ] = authMatch || []
+  const at = authority.lastIndexOf('@')
+  const { userInfo, username, password } =
+    at === -1 ? NO_USER_INFO : parseUserInfo(authority.slice(0, at))
+  const { hostname, rawPort } = parseHostAndPort(authority.slice(at + 1))
 
-  // Handle default ports and build components
+  const scheme = protocol.toLowerCase()
   const port =
-    (rawPort === '80' && protocol === 'http') ||
-    (rawPort === '443' && protocol === 'https')
+    (rawPort === '80' && scheme === 'http') ||
+    (rawPort === '443' && scheme === 'https')
       ? ''
       : rawPort
   const host = port ? `${hostname}:${port}` : hostname
   const origin =
-    protocol === 'http' || protocol === 'https' ? `${protocol}://${host}` : ''
+    scheme === 'http' || scheme === 'https' ? `${scheme}://${host}` : ''
 
   return {
     href: str,
