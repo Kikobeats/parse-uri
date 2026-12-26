@@ -405,7 +405,7 @@ test('hostname and port agree with WHATWG URL', t => {
 })
 
 test('avoid DoS attacks on whitespace, @ and brackets', t => {
-  ;[' ', '\t', '@', ':', '[', '\\', '0'].forEach(char => {
+  ;[' ', '\t', '@', ':', '[', '\\', '/', '0'].forEach(char => {
     const run = char.repeat(200000)
     const now = Date.now()
     parseURI(`http://a${run}b`)
@@ -470,6 +470,7 @@ test('a file drive letter is part of the path', t => {
     t.regex(result.pathname, /^\/c[:|]/i)
   })
   t.is(parseURI('file://cc:/x').hostname, 'cc')
+  t.is(parseURI('file://c:80/x').hostname, 'c')
   t.is(parseURI('file://c/x').hostname, 'c')
   t.is(parseURI('http://c:/x').hostname, 'c')
   t.is(parseURI('file://server/c:/x').hostname, 'server')
