@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### 2.0.8 (2026-12-26)
+
+
+### Bug Fixes
+
+* find the host the way WHATWG URL does ([#35](https://github.com/kikobeats/parse-uri/issues/35)) ([99695ef](https://github.com/kikobeats/parse-uri/commit/99695efcf5eff765228ed4512ca13ef903f81c62))
+
 ### 2.0.7 (2026-12-03)
 
 ### 2.0.6 (2026-04-14)
