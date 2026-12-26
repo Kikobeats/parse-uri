@@ -312,6 +312,7 @@ test('backslash is kept in query, hash and non-special schemes', t => {
   t.is(result.search, '?c=\\d')
   t.is(result.hash, '#\\e')
   t.is(parseURI('myapp://action/a\\b').pathname, '/a\\b')
+  t.is(parseURI('https://example.com/#\\e').hash, '#\\e')
 })
 
 test('password can contain colons', t => {
@@ -346,6 +347,11 @@ test('scheme is compared case-insensitively for port and origin', t => {
   t.is(parseURI('Https://example.com:443').origin, 'https://example.com')
 })
 
+test('the default port of the other scheme is kept', t => {
+  t.is(parseURI('https://example.com:80').port, '80')
+  t.is(parseURI('http://example.com:443').port, '443')
+})
+
 test('port leading zeros are removed', t => {
   t.is(parseURI('https://example.com:0443/').origin, 'https://example.com')
   t.is(parseURI('https://example.com:08080/').port, '8080')
@@ -357,6 +363,7 @@ test('tabs, newlines and surrounding control characters are ignored', t => {
   ;[
     'https://exa\tmple.com/',
     'https://exa\r\nmple.com/',
+    'https://exa\rmple.com/',
     'ht\ntps://example.com/',
     'https:/\t/example.com/',
     ' \0https://example.com/\x1f '
@@ -466,4 +473,5 @@ test('a file drive letter is part of the path', t => {
   t.is(parseURI('file://c/x').hostname, 'c')
   t.is(parseURI('http://c:/x').hostname, 'c')
   t.is(parseURI('file://server/c:/x').hostname, 'server')
+  t.is(parseURI('http://a/?u=file://c:').search, '?u=file://c:')
 })
