@@ -1,7 +1,7 @@
 'use strict'
 
 const BACKSLASH_IS_SLASH = /^(?:(?:https?|wss?|ftp|file):|[\\/]{2})/i
-const EXTRA_AUTHORITY_SLASHES = /^((?:(?:https?|wss?|ftp):)?\/\/)\/+/i
+const SCHEMELESS_SLASH_RUN = /^\/{3,}/
 const FILE_DRIVE_LETTER_AUTHORITY = /^(file:\/\/)(?=[a-z][:|](?:[/?#]|$))/i
 const TAB_NEWLINE_OR_BACKSLASH = /[\t\n\r\\]/
 const TABS_AND_NEWLINES = /[\t\n\r]/g
@@ -36,7 +36,7 @@ const replaceIfMatches = (str, pattern, replacement) =>
 
 const normalize = input => {
   const unified = unifySeparators(trimControlAndSpace(String(input)))
-  const collapsed = replaceIfMatches(unified, EXTRA_AUTHORITY_SLASHES, '$1')
+  const collapsed = replaceIfMatches(unified, SCHEMELESS_SLASH_RUN, '//')
   return replaceIfMatches(collapsed, FILE_DRIVE_LETTER_AUTHORITY, '$1/')
 }
 

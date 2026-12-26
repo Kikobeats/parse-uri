@@ -431,28 +431,22 @@ test('backslashes work as slashes without a scheme', t => {
   t.is(parseURI('\\a').pathname, '\\a')
 })
 
-test('extra slashes before the host are skipped', t => {
-  ;[
-    'http:///evil.com/x',
-    'https:////evil.com/x',
-    'WS:///evil.com/x',
-    'wss:///evil.com/x',
-    'ftp:///evil.com/x',
-    'http:\\\\\\evil.com/x',
-    '///evil.com/x',
-    '\\\\\\evil.com/x'
-  ].forEach(url => {
+test('extra slashes before the host are skipped without a scheme', t => {
+  ;['///evil.com/x', '////evil.com/x', '\\\\\\evil.com/x'].forEach(url => {
     const result = parseURI(url)
     t.is(result.hostname, 'evil.com')
     t.is(result.hostname, new URL(url, 'https://base.test').hostname)
     t.is(result.pathname, '/x')
   })
+  t.is(parseURI('a///b').pathname, 'a///b')
 })
 
-test('extra slashes are kept for file and other schemes', t => {
-  t.is(parseURI('file:////server/x').pathname, '//server/x')
-  t.is(parseURI('myapp:///action').pathname, '/action')
-  t.is(parseURI('myapp:///action').authority, '')
+test('extra slashes after a scheme leave the authority empty', t => {
+  ;['http', 'https', 'ws', 'wss', 'ftp', 'file', 'myapp'].forEach(scheme => {
+    const result = parseURI(`${scheme}:////foo.html`)
+    t.is(result.authority, '')
+    t.is(result.pathname, '//foo.html')
+  })
 })
 
 test('a file drive letter is part of the path', t => {
