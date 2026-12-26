@@ -37,9 +37,9 @@ Determinate if use `loose` or `strict` mode.
 
 ### Security
 
-The host is found the way browsers and `fetch` find it: `\` counts as `/` on `http`, `https`, `ws`, `wss`, `ftp` and `file`, user info ends at the last `@`, and tabs and newlines are ignored.
+The host is found the way browsers and `fetch` find it: `\` counts as `/` on `http`, `https`, `ws`, `wss`, `ftp`, `file` and URLs that start with two slashes, user info ends at the last `@`, extra slashes before the host are skipped, a drive letter as in `file://C:/` is part of the path, and tabs and newlines are ignored.
 
-`parse-uri` is still a lenient parser. It doesn't validate or normalize the host, so `EXAMPLE.com`, `%65xample.com` and `0x7f.1` come back as written. The host is empty when the scheme isn't followed by exactly two slashes, as in `http:example.com`, which browsers accept. To decide whether a URL is safe to fetch or redirect to, use [`new URL()`](https://developer.mozilla.org/en-US/docs/Web/API/URL/URL) and pass that same object to the request.
+`parse-uri` is still a lenient parser. It doesn't validate or normalize the host, so `EXAMPLE.com`, `%65xample.com` and `0x7f.1` come back as written. The host is empty when the scheme is followed by fewer than two slashes, as in `http:example.com`, which browsers accept when there is no base URL. To decide whether a URL is safe to fetch or redirect to, use [`new URL()`](https://developer.mozilla.org/en-US/docs/Web/API/URL/URL) and pass that same object to the request.
 
 ### Benchmark
 

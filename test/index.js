@@ -406,3 +406,64 @@ test('avoid DoS attacks on whitespace, @ and brackets', t => {
     t.true(Date.now() - now < 100)
   })
 })
+
+test('backslashes work as slashes without a scheme', t => {
+  ;[
+    '\\\\evil.com/',
+    '/\\evil.com/',
+    '\\/evil.com/',
+    '//evil.com\\@example.com/',
+    '/\t\\evil.com/'
+  ].forEach(url => {
+    const result = parseURI(url)
+    t.is(result.hostname, 'evil.com')
+    t.is(result.hostname, new URL(url, 'https://base.test').hostname)
+    t.is(result.href, url)
+  })
+  t.is(parseURI('a\\b').pathname, 'a\\b')
+  t.is(parseURI('\\a').pathname, '\\a')
+})
+
+test('extra slashes before the host are skipped', t => {
+  ;[
+    'http:///evil.com/x',
+    'https:////evil.com/x',
+    'WS:///evil.com/x',
+    'wss:///evil.com/x',
+    'ftp:///evil.com/x',
+    'http:\\\\\\evil.com/x',
+    '///evil.com/x',
+    '\\\\\\evil.com/x'
+  ].forEach(url => {
+    const result = parseURI(url)
+    t.is(result.hostname, 'evil.com')
+    t.is(result.hostname, new URL(url, 'https://base.test').hostname)
+    t.is(result.pathname, '/x')
+  })
+})
+
+test('extra slashes are kept for file and other schemes', t => {
+  t.is(parseURI('file:////server/x').pathname, '//server/x')
+  t.is(parseURI('myapp:///action').pathname, '/action')
+  t.is(parseURI('myapp:///action').authority, '')
+})
+
+test('a file drive letter is part of the path', t => {
+  ;[
+    'file://C:',
+    'file://c:/x',
+    'FILE://C|/x',
+    'file://C:?q',
+    'file://C:#h',
+    'file:\\\\C:\\x'
+  ].forEach(url => {
+    const result = parseURI(url)
+    t.is(result.hostname, '')
+    t.is(result.hostname, new URL(url).hostname)
+    t.regex(result.pathname, /^\/c[:|]/i)
+  })
+  t.is(parseURI('file://cc:/x').hostname, 'cc')
+  t.is(parseURI('file://c/x').hostname, 'c')
+  t.is(parseURI('http://c:/x').hostname, 'c')
+  t.is(parseURI('file://server/c:/x').hostname, 'server')
+})

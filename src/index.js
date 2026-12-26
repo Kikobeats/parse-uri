@@ -1,6 +1,8 @@
 'use strict'
 
-const SPECIAL_SCHEME = /^(?:https?|wss?|ftp|file):/i
+const BACKSLASH_IS_SLASH = /^(?:(?:https?|wss?|ftp|file):|[\\/]{2})/i
+const EXTRA_AUTHORITY_SLASHES = /^((?:(?:https?|wss?|ftp):)?\/\/)\/+/i
+const FILE_DRIVE_LETTER_AUTHORITY = /^(file:\/\/)(?=[a-z][:|](?:[/?#]|$))/i
 const TAB_NEWLINE_OR_BACKSLASH = /[\t\n\r\\]/
 const TABS_AND_NEWLINES = /[\t\n\r]/g
 const LAST_CONTROL_OR_SPACE = 0x20
@@ -21,12 +23,18 @@ const backslashesToSlashes = str => {
   return str.slice(0, end).replace(/\\/g, '/') + str.slice(end)
 }
 
-const normalize = input => {
-  const trimmed = trimControlAndSpace(String(input))
-  if (!TAB_NEWLINE_OR_BACKSLASH.test(trimmed)) return trimmed
-  const str = trimmed.replace(TABS_AND_NEWLINES, '')
-  return SPECIAL_SCHEME.test(str) ? backslashesToSlashes(str) : str
+const unifySeparators = str => {
+  if (!TAB_NEWLINE_OR_BACKSLASH.test(str)) return str
+  const stripped = str.replace(TABS_AND_NEWLINES, '')
+  return BACKSLASH_IS_SLASH.test(stripped)
+    ? backslashesToSlashes(stripped)
+    : stripped
 }
+
+const normalize = input =>
+  unifySeparators(trimControlAndSpace(String(input)))
+    .replace(EXTRA_AUTHORITY_SLASHES, '$1')
+    .replace(FILE_DRIVE_LETTER_AUTHORITY, '$1/')
 
 const parseUserInfo = userInfo => {
   const colon = userInfo.indexOf(':')
